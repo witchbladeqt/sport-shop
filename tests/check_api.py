@@ -106,6 +106,9 @@ check("401 неверный пароль", call("POST", "/auth/login", {"email":
 check("401 нет такого email", call("POST", "/auth/login", {"email": "ghost@sport.example", "password": "DemoUser2026!"}), 401, "INVALID_CREDENTIALS")
 check("403 заблокирован", call("POST", "/auth/login", {"email": "blocked@sport.example", "password": "DemoBlocked2026!"}), 403, "ACCOUNT_BLOCKED")
 check("403 вход уже активен", call("POST", "/auth/login", good), 403, "ALREADY_AUTHENTICATED")
+check("[доп.] end-session: 401 неверный пароль", call("POST", "/auth/end-session", {"email": "user@sport.example", "password": "Wrong2026pass"}), 401, "INVALID_CREDENTIALS")
+check("[доп.] end-session: 200 завершает вход", call("POST", "/auth/end-session", good), 200, data={"loggedOut": True})
+check("[доп.] после end-session вход снова возможен", call("POST", "/auth/login", good), 200, keys=ACCOUNT_KEYS)
 check("нормализация email при входе (после выхода)", call("POST", "/auth/logout", uid=U), 200, data={"loggedOut": True})
 check("200 вход, регистр и пробелы email", call("POST", "/auth/login", {"email": "  USER@Sport.Example ", "password": "DemoUser2026!"}), 200, data={"id": U, "email": "user@sport.example", "fullName": "Иванов Иван Иванович", "role": "USER"}, keys=ACCOUNT_KEYS)
 

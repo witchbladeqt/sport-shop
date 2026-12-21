@@ -200,6 +200,29 @@ async def login(request: Request):
     return ok(public_account(account))
 
 
+@app.post("/api/v1/auth/end-session")
+async def end_session(request: Request):
+    """Не из ТЗ: завершает активный вход по email и паролю.
+
+    Нужен веб-интерфейсу: флаг входа общий для всех устройств, и без этого
+    вход с нового устройства упирается в ALREADY_AUTHENTICATED.
+    """
+    require_guest(request)
+    payload = await read_json(request)
+    known_fields(payload, {"email", "password"})
+    if "email" not in payload or "password" not in payload:
+        fail([detail(field, "Поле обязательно") for field in ("email", "password") if field not in payload])
+    email = normalize_email(payload["email"])
+    password = validate_password(payload["password"])
+    account = fetch_account_by_email(email)
+    if account is None or not verify_password(password, account["password_hash"]):
+        raise_error(401, "INVALID_CREDENTIALS")
+    with pool.connection() as conn:
+        conn.execute("UPDATE accounts SET is_logged_in = false WHERE id = %s", (account["id"],))
+        conn.commit()
+    return ok({"loggedOut": True})
+
+
 @app.post("/api/v1/auth/register")
 async def register(request: Request):
     require_guest(request)

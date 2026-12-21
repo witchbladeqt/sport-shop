@@ -288,11 +288,17 @@ function pageLogin(query) {
     event.preventDefault();
     const data = new FormData(form);
     try {
-      const account = await api("/api/v1/auth/login", {
-        method: "POST",
-        auth: false,
-        body: { email: data.get("email"), password: data.get("password") },
-      });
+      const credentials = { email: data.get("email"), password: data.get("password") };
+      const login = () => api("/api/v1/auth/login", { method: "POST", auth: false, body: credentials });
+      let account;
+      try {
+        account = await login();
+      } catch (e) {
+        if (e.code !== "ALREADY_AUTHENTICATED") throw e;
+        // Пароль уже проверен сервером. Вход общий для всех устройств, поэтому закрываем прежний сеанс.
+        await api("/api/v1/auth/end-session", { method: "POST", auth: false, body: credentials });
+        account = await login();
+      }
       state.userId = account.id;
       localStorage.setItem("userId", account.id);
       await loadAccount();
@@ -300,9 +306,6 @@ function pageLogin(query) {
     } catch (e) {
       msg.className = "msg err";
       msg.textContent = e.message;
-      if (e.code === "ALREADY_AUTHENTICATED") {
-        msg.textContent = "Для этой учётной записи вход уже активен (учебная модель). Завершите сеанс запросом POST /api/v1/auth/logout с заголовком X-User-Id.";
-      }
       if (e.code === "EMAIL_NOT_CONFIRMED") {
         msg.innerHTML = `Email не подтверждён. <br /><button type="button" class="ghost sm" id="confirm">Подтвердить email</button>`;
         document.getElementById("confirm").onclick = async () => {
